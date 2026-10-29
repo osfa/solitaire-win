@@ -3,7 +3,7 @@ import AppKit
 /// Runs the saver in a window. Keys: space pause, 1–5 force a family (time, colour, path, physics, glitch),
 /// 0 clear effects, +/- chaos, a back to automatic chaos, f clock ×10, r reboot, s print seed, p snapshot.
 ///
-/// Arguments: --seed N, --chaos X, --force FAMILY[,FAMILY], --size WxH, --fps YES, --ff YES (clock ×10), --drawn YES (drawn deck), --effect NAME[,NAME] (e.g. "flip to back"), --effectat SECONDS, --list YES (effect table as JSON), --allscreens YES (a saver window on every display),
+/// Arguments: --seed N, --chaos X, --force FAMILY[,FAMILY], --size WxH, --fps YES, --ff YES (clock ×10), --drawn YES (drawn deck), --effect NAME[,NAME] (e.g. "flip to back"), --effectat SECONDS, --list YES (effect table as JSON), --allscreens YES (a saver window on every display), --hidden YES (window off screen, like the System Settings preview),
 /// --snap DIR --snaps N --every SECONDS (writes N PNGs then quits).
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
@@ -72,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         saver.startAnimation()
         if args.bool(forKey: "ff") { _ = saver.debugKey("f") }
+        if args.bool(forKey: "hidden") { window.orderOut(nil) }
 
         if let names = args.string(forKey: "force") {
             let byName = Dictionary(uniqueKeysWithValues: Family.allCases.map { ("\($0)", $0) })

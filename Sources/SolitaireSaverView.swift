@@ -12,8 +12,10 @@ final class SolitaireSaverView: ScreenSaverView {
     private let engine: Engine
     private let director: Director
     private var lastTime: CFTimeInterval?
-    /// Frames come from the Metal view's own display link, one per screen, not the host's animation timer,
-    /// which recent macOS versions don't reliably drive on every display.
+    private var lastLinkFrame: CFTimeInterval = 0
+    /// Frames come from the Metal view's display link, one per screen, because recent macOS versions don't
+    /// drive the host's animation timer on every display. The link stops for windows that aren't on screen,
+    /// such as the System Settings preview, so the host timer draws whenever the link has gone quiet.
     private var halted = true { didSet { mtkView.isPaused = halted } }
     private var paused = false
     private var optionsSheet: OptionsSheet?
@@ -78,6 +80,10 @@ final class SolitaireSaverView: ScreenSaverView {
 
     override func draw(_ rect: NSRect) {}
 
+    override func animateOneFrame() {
+        if CACurrentMediaTime() - lastLinkFrame > 0.05 { renderFrame() }
+    }
+
     private func renderFrame() {
         guard !halted, let renderer else { return }
         let now = CACurrentMediaTime()
@@ -133,7 +139,10 @@ final class SolitaireSaverView: ScreenSaverView {
 }
 
 extension SolitaireSaverView: MTKViewDelegate {
-    func draw(in view: MTKView) { renderFrame() }
+    func draw(in view: MTKView) {
+        lastLinkFrame = CACurrentMediaTime()
+        renderFrame()
+    }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 }
