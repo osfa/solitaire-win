@@ -3,11 +3,11 @@ import Foundation
 extension EffectSpec {
     static let colourEffects: [EffectSpec] = [
         EffectSpec(name: "hue cycle", family: .colour, minChaos: 0.05, weight: 3, duration: 6...20) { s in
-            let speed = lerp(0.3, 4, s.intensity) * s.rng.sign()
+            let speed = lerp(0.15, 1, s.intensity) * s.rng.sign()
             return { p, k in p.look.hue += k.env * k.t * speed }
         },
         EffectSpec(name: "palette cycle", family: .colour, minChaos: 0.25, weight: 2, duration: 4...15) { s in
-            let rate = lerp(2, 20, s.intensity)
+            let rate = lerp(0.5, 3, s.intensity)
             return { p, k in
                 p.look.paletteMix = max(p.look.paletteMix, k.env)
                 p.look.paletteShift = (k.t * rate).rounded(.down)
@@ -22,17 +22,18 @@ extension EffectSpec {
             }
         },
         EffectSpec(name: "invert flash", family: .colour, minChaos: 0.3, weight: 1.5, duration: 0.5...3, hard: true) { s in
-            let rate = lerp(2, 12, s.intensity)
+            // Two flips per cycle; stays under 3 flashes a second (WCAG 2.3.1).
+            let rate = lerp(0.4, 1.2, s.intensity)
             return { p, k in
                 if (k.t * rate).truncatingRemainder(dividingBy: 1) < 0.5 { p.look.invert = 1 - p.look.invert }
             }
         },
         EffectSpec(name: "rgb split", family: .colour, minChaos: 0.15, weight: 2, duration: 1...6) { s in
             let amount = lerp(1, 12, s.intensity)
-            return { p, k in p.look.rgbSplit += k.env * amount * (0.6 + 0.4 * sin(k.t * 7)) }
+            return { p, k in p.look.rgbSplit += k.env * amount * (0.6 + 0.4 * sin(k.t * 2)) }
         },
         EffectSpec(name: "rainbow cards", family: .colour, minChaos: 0.2, weight: 1.2, duration: 5...14) { s in
-            let speed = lerp(0.02, 0.15, s.intensity)
+            let speed = lerp(0.01, 0.06, s.intensity)
             return { p, k in
                 p.physics.rainbow = max(p.physics.rainbow, k.env)
                 p.physics.rainbowSpeed = speed

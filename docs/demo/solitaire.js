@@ -272,12 +272,12 @@ const FX = [
   ["lurch", "time", 0.3, 1.5, [4, 12], false, ({ rng, intensity: i }) => { const d = lerp(0.7, 2.5, i), r = rng.range(1.5, 5); return (p, k) => { p.physics.timeScale *= Math.exp(Math.sin(k.t * r) * d * k.env); }; }],
   ["hang", "time", 0.3, 1, [1, 4], true, () => p => { p.physics.timeScale = 0; }],
 
-  ["hue cycle", "colour", 0.05, 3, [6, 20], false, ({ rng, intensity: i }) => { const sp = lerp(0.3, 4, i) * rng.sign(); return (p, k) => { p.look.hue += k.env * k.t * sp; }; }],
-  ["palette cycle", "colour", 0.25, 2, [4, 15], false, ({ intensity: i }) => { const rate = lerp(2, 20, i); return (p, k) => { p.look.paletteMix = Math.max(p.look.paletteMix, k.env); p.look.paletteShift = Math.floor(k.t * rate); }; }],
+  ["hue cycle", "colour", 0.05, 3, [6, 20], false, ({ rng, intensity: i }) => { const sp = lerp(0.15, 1, i) * rng.sign(); return (p, k) => { p.look.hue += k.env * k.t * sp; }; }],
+  ["palette cycle", "colour", 0.25, 2, [4, 15], false, ({ intensity: i }) => { const rate = lerp(0.5, 3, i); return (p, k) => { p.look.paletteMix = Math.max(p.look.paletteMix, k.env); p.look.paletteShift = Math.floor(k.t * rate); }; }],
   ["felt drift", "colour", 0.05, 2, [8, 25], false, ({ rng, intensity: i }) => { const ph = rng.unit(), a = lerp(0.4, 1, i); return (p, k) => { p.look.feltMix = Math.max(p.look.feltMix, k.env * a); p.look.feltTint = hsv(ph + k.t * 0.05, 0.9, 0.55); }; }],
-  ["invert flash", "colour", 0.3, 1.5, [0.5, 3], true, ({ intensity: i }) => { const rate = lerp(2, 12, i); return (p, k) => { if ((k.t * rate) % 1 < 0.5) p.look.invert = 1 - p.look.invert; }; }],
-  ["rgb split", "colour", 0.15, 2, [1, 6], false, ({ intensity: i }) => { const a = lerp(1, 12, i); return (p, k) => { p.look.rgbSplit += k.env * a * (0.6 + 0.4 * Math.sin(k.t * 7)); }; }],
-  ["rainbow cards", "colour", 0.2, 1.2, [5, 14], false, ({ intensity: i }) => { const sp = lerp(0.02, 0.15, i); return (p, k) => { p.physics.rainbow = Math.max(p.physics.rainbow, k.env); p.physics.rainbowSpeed = sp; }; }],
+  ["invert flash", "colour", 0.3, 1.5, [0.5, 3], true, ({ intensity: i }) => { const rate = lerp(0.4, 1.2, i); return (p, k) => { if ((k.t * rate) % 1 < 0.5) p.look.invert = 1 - p.look.invert; }; }],
+  ["rgb split", "colour", 0.15, 2, [1, 6], false, ({ intensity: i }) => { const a = lerp(1, 12, i); return (p, k) => { p.look.rgbSplit += k.env * a * (0.6 + 0.4 * Math.sin(k.t * 2)); }; }],
+  ["rainbow cards", "colour", 0.2, 1.2, [5, 14], false, ({ intensity: i }) => { const sp = lerp(0.01, 0.06, i); return (p, k) => { p.physics.rainbow = Math.max(p.physics.rainbow, k.env); p.physics.rainbowSpeed = sp; }; }],
   ["negative", "colour", 0.3, 0.08, [4, 12], true, () => p => { p.look.invert = 1 - p.look.invert; }],
   ["phosphor", "colour", 0.2, 0.1, [6, 15], false, ({ rng }) => { const t = [[1, 0.68, 0.1], [0.25, 1, 0.3], [0.45, 0.75, 1]][rng.int(3)]; return (p, k) => { p.look.tintMix = Math.max(p.look.tintMix, k.env); p.look.tint = t; }; }],
   ["greyscale", "colour", 0.15, 0.12, [5, 15], false, () => (p, k) => { p.look.grey = Math.max(p.look.grey, k.env); }],
@@ -316,7 +316,7 @@ const FX = [
   ["slices", "glitch", 0.35, 2, [0.3, 2], true, ({ rng, intensity: i }) => {
     const bands = 6 + rng.int(34), shift = lerp(20, 300, i);
     let next = 0;
-    return (p, k) => { if (k.t < next) return; k.engine.canvasOps.push({ mode: 1, seed: k.rng.range(0, 1000), bands, amount: shift }); next = k.t + k.rng.range(0.08, 0.4); };
+    return (p, k) => { if (k.t < next) return; k.engine.canvasOps.push({ mode: 1, seed: k.rng.range(0, 1000), bands, amount: shift }); next = k.t + k.rng.range(0.3, 1); };
   }],
   ["erase band", "glitch", 0.3, 1.5, [0.1, 0.2], true, ({ intensity: i }) => (p, k) => {
     if (!k.first) return;
@@ -336,7 +336,7 @@ const FX = [
   ["wrong launch", "glitch", 0.25, 1.5, [8, 20], true, ({ intensity: i }) => { const w = lerp(0.3, 1, i); return p => { p.physics.wrongLaunch = w; }; }],
   ["flip to back", "glitch", 0.2, 1.5, [3, 10], false, ({ intensity: i }) => (p, k) => { p.physics.showBack = i * k.env; }],
   ["tear", "glitch", 0.2, 2, [0.5, 4], true, ({ intensity: i }) => p => { p.look.tear = Math.max(p.look.tear, i); }],
-  ["card cycle", "glitch", 0.25, 1.2, [3, 10], true, ({ intensity: i }) => { const r = lerp(0.1, 1, i); return p => { p.physics.cardCycle = r; }; }],
+  ["card cycle", "glitch", 0.25, 1.2, [3, 10], true, ({ intensity: i }) => { const r = lerp(0.05, 0.4, i); return p => { p.physics.cardCycle = r; }; }],
   ["upside down", "glitch", 0.5, 0.06, [3, 8], true, () => p => { p.look.flipY = !p.look.flipY; }],
   ["mirror", "glitch", 0.4, 0.06, [3, 8], true, () => p => { p.look.flipX = !p.look.flipX; }],
 ].map(([name, family, minChaos, weight, duration, hard, make]) => ({ name, family, minChaos, weight, duration, hard, make }));
@@ -539,7 +539,7 @@ void main() {
   if (u_flipX > 0.0) p.x = u_tex.x - 1.0 - p.x;
   if (u_flipY > 0.0) p.y = u_tex.y - 1.0 - p.y;
   if (u_tear > 0.0) {
-    float tick = floor(u_time * 15.0);
+    float tick = floor(u_time * 4.0);
     float band = floor((u_tex.y - p.y) / (24.0 * u_pixelScale));
     if (hash11(band * 3.1 + tick * 0.9 + u_seed) < u_tear * 0.35) p.x += (hash11(band + tick * 1.3) * 2.0 - 1.0) * u_tear * 0.25 * u_tex.x;
   }

@@ -97,7 +97,7 @@ fragment float4 postFS(FSOut in [[stage_in]], texture2d<float> src [[texture(0)]
     if (u.flipX > 0) p.x = u.texW - 1 - p.x;
     if (u.flipY > 0) p.y = u.texH - 1 - p.y;
     if (u.tear > 0) {
-        float tick = floor(u.time * 15.0);
+        float tick = floor(u.time * 4.0);
         float band = floor(p.y / (24.0 * u.pixelScale));
         if (hash11(band * 3.1 + tick * 0.9 + u.seed) < u.tear * 0.35)
             p.x += (hash11(band + tick * 1.3) * 2 - 1) * u.tear * 0.25 * u.texW;

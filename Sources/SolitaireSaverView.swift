@@ -1,9 +1,11 @@
 import MetalKit
+import OSLog
 import ScreenSaver
 
 @objc(SolitaireSaverView)
 final class SolitaireSaverView: ScreenSaverView {
     private static let instances = NSHashTable<SolitaireSaverView>.weakObjects()
+    private static let log = Logger(subsystem: "se.jbe.solitairewin", category: "saver")
 
     private let mtkView: MTKView
     private var renderer: Renderer?
@@ -50,11 +52,17 @@ final class SolitaireSaverView: ScreenSaverView {
         halted = false
         lastTime = nil
         // legacyScreenSaver keeps old views alive; only the newest one per screen draws.
-        let screen = window?.screen
-        for other in Self.instances.allObjects where other !== self && other.isPreview == isPreview {
-            if screen == nil || other.window?.screen == screen { other.halted = true }
+        // Each display has its own view, so never halt one whose screen is unknown.
+        var halts = 0
+        if let screen = window?.screen {
+            for other in Self.instances.allObjects
+            where other !== self && other.isPreview == isPreview && other.window?.screen == screen {
+                other.halted = true
+                halts += 1
+            }
         }
         Self.instances.add(self)
+        Self.log.notice("start: screen \(self.window?.screen?.localizedName ?? "unknown", privacy: .public), preview \(self.isPreview), halted \(halts) older view(s)")
     }
 
     override func stopAnimation() {

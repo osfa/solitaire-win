@@ -17,7 +17,7 @@ extension EffectSpec {
             return { _, k in
                 guard k.t >= next else { return }
                 k.engine.canvasOps.append(.slices(seed: k.rng.range(0...1000), bands: bands, shift: shift))
-                next = k.t + k.rng.range(0.08...0.4)
+                next = k.t + k.rng.range(0.3...1)
             }
         },
         EffectSpec(name: "erase band", family: .glitch, minChaos: 0.3, weight: 1.5, duration: 0.1...0.2, hard: true) { s in
@@ -59,7 +59,7 @@ extension EffectSpec {
             { p, _ in p.look.tear = max(p.look.tear, s.intensity) }
         },
         EffectSpec(name: "card cycle", family: .glitch, minChaos: 0.25, weight: 1.2, duration: 3...10, hard: true) { s in
-            let rate = lerp(0.1, 1, s.intensity)
+            let rate = lerp(0.05, 0.4, s.intensity)
             return { p, _ in p.physics.cardCycle = rate }
         },
 
