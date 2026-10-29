@@ -114,7 +114,7 @@ final class Engine {
         for _ in 0..<n where flyers.count < Self.maxFlyers {
             let start = rng.chance(0.5) ? pilePos(rng.int(4)) : SIMD2(rng.range(0...size.x), rng.range(-50...size.y * 0.3))
             flyers.append(Flyer(card: rng.int(52), pos: start,
-                                vel: SIMD2(rng.range(1...9) * rng.sign(), -rng.range(0...12)), ghost: true))
+                                vel: SIMD2(wholeStep(rng.range(1...9) * rng.sign()), -rng.range(0...12)), ghost: true))
         }
     }
 
@@ -128,12 +128,11 @@ final class Engine {
         }
         let ticks = Self.stepsPerSecond * dt * p.timeScale
         if ticks == 0 { return }
-        if abs(ticks) < 1 {
-            step(ticks, p)
-        } else {
-            acc += abs(ticks)
-            let n = min(Int(acc), 600)
-            acc -= acc.rounded(.down)
+        // Only whole steps, even in slow motion: a fractional step moves cards a fraction of a pixel and bands the trail.
+        acc += abs(ticks)
+        let n = min(Int(acc), 600)
+        acc -= acc.rounded(.down)
+        if n > 0 {
             let every = max(1, (max(flyers.count, 1) * n + Self.stampBudget - 1) / Self.stampBudget)
             for i in 0..<n { step(ticks > 0 ? 1 : -1, p, stamping: (n - 1 - i) % every == 0) }
         }
@@ -145,13 +144,10 @@ final class Engine {
             let i = nextPile
             nextPile = (nextPile + 1) % 4
             guard let card = piles[i].popLast() else { continue }
-            // A whole number of pixels per step keeps the copies evenly spaced; fractional steps band.
             // Starting half a pixel in keeps rounding away from the pixel edges.
             let pos = (rng.chance(p.wrongLaunch) ? randomSpot() : pilePos(i)).rounded(.down) + 0.5
-            let launch = Self.launches[rng.int(Self.launches.count)]
-            let dx = max(1, (abs(launch.x) / Self.stepsPerSecond).rounded()) * (launch.x < 0 ? -1 : 1)
-            let vy = launch.y * rng.range(0.9...1.1)
-            return Flyer(card: card, pos: pos, vel: SIMD2(dx * Self.stepsPerSecond, vy) / 60)
+            let launch = Self.launches[rng.int(Self.launches.count)] / 60
+            return Flyer(card: card, pos: pos, vel: SIMD2(wholeStep(launch.x), launch.y * rng.range(0.9...1.1)))
         }
         return nil
     }
@@ -205,7 +201,7 @@ final class Engine {
                         for _ in 0..<p.splitOnBounce where flyers.count + spawned.count < Self.maxFlyers {
                             var c = f
                             c.ghost = true
-                            c.vel = SIMD2(rng.range(-8...8), f.vel.y * rng.range(0.5...1.2))
+                            c.vel = SIMD2(wholeStep(rng.range(-8...8)), f.vel.y * rng.range(0.5...1.2))
                             spawned.append(c)
                         }
                     }
@@ -226,7 +222,7 @@ final class Engine {
             if simd_length(f.vel) < 0.3 {
                 f.stall += abs(h)
                 if f.stall > 240 {
-                    f.vel = SIMD2(rng.range(2...6) * rng.sign(), -rng.range(4...12))
+                    f.vel = SIMD2(wholeStep(rng.range(2...6) * rng.sign()), -rng.range(4...12))
                     f.stall = 0
                 }
             } else {
@@ -251,6 +247,13 @@ final class Engine {
             if !gone || p.walls { keep.append(f) }
         }
         flyers = keep + spawned
+    }
+
+    /// Rounds a sideways speed (px per 1/60 s tick) to a whole number of pixels per step, at least one,
+    /// so the copies in a trail sit evenly apart; fractional steps beat into bands.
+    private func wholeStep(_ v: Double) -> Double {
+        let perStep = Self.stepsPerSecond / 60
+        return max(1, (abs(v) / perStep).rounded()) * perStep * (v < 0 ? -1 : 1)
     }
 
     private func stamp(card: Int, at pos: SIMD2<Double>, scale: Double, tint: SIMD3<Double> = SIMD3(1, 1, 1)) {

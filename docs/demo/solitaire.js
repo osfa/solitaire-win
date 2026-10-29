@@ -40,6 +40,8 @@ function makeRng(seed) {
   };
 }
 const lerp = (a, b, t) => a + (b - a) * t;
+// A sideways speed (px per 1/60 s tick) rounded to a whole number of pixels per step, at least one, so trails stay evenly spaced.
+const wholeStep = v => Math.max(1, Math.round(Math.abs(v) / (STEPS_PER_SECOND / 60))) * (STEPS_PER_SECOND / 60) * (v < 0 ? -1 : 1);
 const clamp01 = x => Math.min(Math.max(x, 0), 1);
 
 function hsv(h, s, v) {
@@ -115,7 +117,7 @@ class Engine {
     const r = this.rng;
     for (let k = 0; k < n && this.flyers.length < MAX_FLYERS; k++) {
       const pos = r.chance(0.5) ? this.pilePos(r.int(4)) : [r.range(0, this.size[0]), r.range(-50, this.size[1] * 0.3)];
-      this.flyers.push({ card: r.int(52), pos, vel: [r.range(1, 9) * r.sign(), -r.range(0, 12)], age: 0, stall: 0, back: null, ghost: true });
+      this.flyers.push({ card: r.int(52), pos, vel: [wholeStep(r.range(1, 9) * r.sign()), -r.range(0, 12)], age: 0, stall: 0, back: null, ghost: true });
     }
   }
 
@@ -127,15 +129,12 @@ class Engine {
     }
     const ticks = STEPS_PER_SECOND * dt * p.timeScale;
     if (ticks === 0) return;
-    if (Math.abs(ticks) < 1) {
-      this.step(ticks, p, true);
-    } else {
-      this.acc += Math.abs(ticks);
-      const n = Math.min(Math.floor(this.acc), 600);
-      this.acc -= Math.floor(this.acc);
-      const every = Math.max(1, Math.ceil(Math.max(this.flyers.length, 1) * n / STAMP_BUDGET));
-      for (let i = 0; i < n; i++) this.step(ticks > 0 ? 1 : -1, p, (n - 1 - i) % every === 0);
-    }
+    // Only whole steps, even in slow motion: a fractional step moves cards a fraction of a pixel and bands the trail.
+    this.acc += Math.abs(ticks);
+    const n = Math.min(Math.floor(this.acc), 600);
+    this.acc -= Math.floor(this.acc);
+    const every = Math.max(1, Math.ceil(Math.max(this.flyers.length, 1) * n / STAMP_BUDGET));
+    for (let i = 0; i < n; i++) this.step(ticks > 0 ? 1 : -1, p, (n - 1 - i) % every === 0);
     if (this.flyers.length === 0 && this.piles.every(pl => pl.length === 0)) this.roundPause = 1;
   }
 
@@ -150,9 +149,7 @@ class Engine {
       const start = r.chance(p.wrongLaunch) ? this.randomSpot() : this.pilePos(i);
       const pos = [Math.floor(start[0]) + 0.5, Math.floor(start[1]) + 0.5];
       const [lx, ly] = LAUNCHES[r.int(LAUNCHES.length)];
-      const dx = Math.max(1, Math.round(Math.abs(lx) / STEPS_PER_SECOND)) * (lx < 0 ? -1 : 1);
-      const vy = ly * r.range(0.9, 1.1);
-      return { card, pos, vel: [dx * STEPS_PER_SECOND / 60, vy / 60], age: 0, stall: 0, back: null, ghost: false };
+      return { card, pos, vel: [wholeStep(lx / 60), ly / 60 * r.range(0.9, 1.1)], age: 0, stall: 0, back: null, ghost: false };
     }
     return null;
   }
@@ -207,7 +204,7 @@ class Engine {
           f.vel[0] *= 1 - p.stickyFloor;
           if (p.splitOnBounce > 0 && impact > 2) {
             for (let k = 0; k < p.splitOnBounce && this.flyers.length + spawned.length < MAX_FLYERS; k++) {
-              spawned.push({ ...f, pos: [...f.pos], vel: [r.range(-8, 8), f.vel[1] * r.range(0.5, 1.2)], ghost: true });
+              spawned.push({ ...f, pos: [...f.pos], vel: [wholeStep(r.range(-8, 8)), f.vel[1] * r.range(0.5, 1.2)], ghost: true });
             }
           }
         }
@@ -226,7 +223,7 @@ class Engine {
 
       if (Math.hypot(f.vel[0], f.vel[1]) < 0.3) {
         f.stall += Math.abs(h);
-        if (f.stall > 240) { f.vel = [r.range(2, 6) * r.sign(), -r.range(4, 12)]; f.stall = 0; }
+        if (f.stall > 240) { f.vel = [wholeStep(r.range(2, 6) * r.sign()), -r.range(4, 12)]; f.stall = 0; }
       } else {
         f.stall = 0;
       }
