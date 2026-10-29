@@ -12,7 +12,9 @@ final class SolitaireSaverView: ScreenSaverView {
     private let engine: Engine
     private let director: Director
     private var lastTime: CFTimeInterval?
-    private var halted = false
+    /// Frames come from the Metal view's own display link, one per screen, not the host's animation timer,
+    /// which recent macOS versions don't reliably drive on every display.
+    private var halted = true { didSet { mtkView.isPaused = halted } }
     private var paused = false
     private var optionsSheet: OptionsSheet?
 
@@ -35,8 +37,10 @@ final class SolitaireSaverView: ScreenSaverView {
         mtkView.colorPixelFormat = .bgra8Unorm
         mtkView.isPaused = true
         mtkView.enableSetNeedsDisplay = false
+        mtkView.preferredFramesPerSecond = 60
         addSubview(mtkView)
         renderer = Renderer(view: mtkView, atlas: art)
+        mtkView.delegate = self
         if !isPreview {
             DistributedNotificationCenter.default().addObserver(
                 self, selector: #selector(willStop), name: .init("com.apple.screensaver.willstop"), object: nil)
@@ -74,7 +78,7 @@ final class SolitaireSaverView: ScreenSaverView {
 
     override func draw(_ rect: NSRect) {}
 
-    override func animateOneFrame() {
+    private func renderFrame() {
         guard !halted, let renderer else { return }
         let now = CACurrentMediaTime()
         let dt = min(lastTime.map { now - $0 } ?? 1.0 / 60, 0.1)
@@ -126,4 +130,10 @@ final class SolitaireSaverView: ScreenSaverView {
     func force(named name: String) { director.force(named: name, engine: engine) }
 
     func snapshot(to url: URL) { renderer?.requestSnapshot(to: url) }
+}
+
+extension SolitaireSaverView: MTKViewDelegate {
+    func draw(in view: MTKView) { renderFrame() }
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 }

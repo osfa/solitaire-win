@@ -3,11 +3,13 @@ import AppKit
 /// Runs the saver in a window. Keys: space pause, 1–5 force a family (time, colour, path, physics, glitch),
 /// 0 clear effects, +/- chaos, a back to automatic chaos, f clock ×10, r reboot, s print seed, p snapshot.
 ///
-/// Arguments: --seed N, --chaos X, --force FAMILY[,FAMILY], --size WxH, --fps YES, --ff YES (clock ×10), --drawn YES (drawn deck), --effect NAME[,NAME] (e.g. "flip to back"), --effectat SECONDS, --list YES (effect table as JSON),
+/// Arguments: --seed N, --chaos X, --force FAMILY[,FAMILY], --size WxH, --fps YES, --ff YES (clock ×10), --drawn YES (drawn deck), --effect NAME[,NAME] (e.g. "flip to back"), --effectat SECONDS, --list YES (effect table as JSON), --allscreens YES (a saver window on every display),
 /// --snap DIR --snaps N --every SECONDS (writes N PNGs then quits).
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     var saver: SolitaireSaverView!
+    /// Extra windows from --allscreens, one on each other display.
+    var others: [(NSWindow, SolitaireSaverView)] = []
     var lastTitle = 0.0
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -35,6 +37,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = saver
         window.center()
         window.makeKeyAndOrderFront(nil)
+        if args.bool(forKey: "allscreens") {
+            for (i, screen) in NSScreen.screens.enumerated() where screen != window.screen {
+                let r = NSRect(x: screen.visibleFrame.midX - 400, y: screen.visibleFrame.midY - 250, width: 800, height: 500)
+                let w = NSWindow(contentRect: r, styleMask: [.titled], backing: .buffered, defer: false, screen: screen)
+                w.title = "screen \(i)"
+                let v = SolitaireSaverView(frame: NSRect(origin: .zero, size: r.size), isPreview: false, seed: seed &+ UInt64(i), options: Options())!
+                w.contentView = v
+                w.setFrame(r, display: true)
+                w.orderFront(nil)
+                v.startAnimation()
+                others.append((w, v))
+            }
+        }
         print("seed \(seed)")
 
         if args.object(forKey: "chaos") != nil { saver.setChaos(args.double(forKey: "chaos")) }
@@ -97,6 +112,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + every) {
             let url = dir.appendingPathComponent(String(format: "snap-%02d.png", index))
             self.saver.snapshot(to: url)
+            for (i, (_, v)) in self.others.enumerated() {
+                v.snapshot(to: dir.appendingPathComponent(String(format: "snap-%02d-other%d.png", index, i)))
+            }
             print("snapshot \(url.path)")
             self.scheduleSnaps(dir: dir, index: index + 1, count: count, every: every)
         }
