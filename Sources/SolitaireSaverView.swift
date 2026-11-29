@@ -15,13 +15,23 @@ final class SolitaireSaverView: ScreenSaverView {
     private let generation: Int
     private var lastTime: CFTimeInterval?
     private var lastLinkFrame: CFTimeInterval = 0
+    private var fallback: Timer?
     /// Frames come from the Metal view's display link, one per screen, because recent macOS versions don't
     /// drive the host's animation timer on every display. The link stops for windows that aren't on screen,
-    /// such as the System Settings preview, so the host timer draws whenever the link has gone quiet.
+    /// such as the System Settings preview, and may never fire on some displays, so a timer of our own draws
+    /// whenever the link has gone quiet.
     private var halted = true {
         didSet {
             mtkView.isPaused = halted
-            if halted { renderer?.releaseTargets() }
+            if halted {
+                fallback?.invalidate()
+                fallback = nil
+                renderer?.releaseTargets()
+            } else if fallback == nil {
+                let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.fallbackTick() }
+                RunLoop.main.add(t, forMode: .common)
+                fallback = t
+            }
         }
     }
     private var paused = false
@@ -52,6 +62,7 @@ final class SolitaireSaverView: ScreenSaverView {
         addSubview(mtkView)
         renderer = Renderer(view: mtkView, atlas: art)
         mtkView.delegate = self
+        Self.log.notice("init: view \(self.generation), preview \(isPreview)")
         if !isPreview {
             DistributedNotificationCenter.default().addObserver(
                 self, selector: #selector(willStop), name: .init("com.apple.screensaver.willstop"), object: nil)
@@ -94,7 +105,7 @@ final class SolitaireSaverView: ScreenSaverView {
 
     override func draw(_ rect: NSRect) {}
 
-    override func animateOneFrame() {
+    private func fallbackTick() {
         if CACurrentMediaTime() - lastLinkFrame > 0.05 { renderFrame() }
     }
 
