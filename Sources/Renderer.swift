@@ -89,6 +89,11 @@ final class Renderer {
         return canvas != nil
     }
 
+    func releaseTargets() {
+        canvas = nil
+        scratch = nil
+    }
+
     func requestSnapshot(to url: URL) { snapshotRequest = url }
 
     func render(in view: MTKView, engine: Engine, params: Params, dt: Double) {

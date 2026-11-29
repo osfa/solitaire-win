@@ -3,7 +3,7 @@ import AppKit
 /// Runs the saver in a window. Keys: space pause, 1–5 force a family (time, colour, path, physics, glitch),
 /// 0 clear effects, +/- chaos, a back to automatic chaos, f clock ×10, r reboot, s print seed, p snapshot.
 ///
-/// Arguments: --seed N, --chaos X, --force FAMILY[,FAMILY], --size WxH, --fps YES, --ff YES (clock ×10), --drawn YES (drawn deck), --effect NAME[,NAME] (e.g. "flip to back"), --effectat SECONDS, --list YES (effect table as JSON), --allscreens YES (a saver window on every display), --hidden YES (window off screen, like the System Settings preview),
+/// Arguments: --seed N, --chaos X, --force FAMILY[,FAMILY], --size WxH, --fps YES, --ff YES (clock ×10), --drawn YES (drawn deck), --effect NAME[,NAME] (e.g. "flip to back"), --effectat SECONDS, --list YES (effect table as JSON), --allscreens YES (a saver window on every display), --screen N (open on display N), --hidden YES (window off screen, like the System Settings preview),
 /// --snap DIR --snaps N --every SECONDS (writes N PNGs then quits).
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
@@ -36,6 +36,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         saver = SolitaireSaverView(frame: frame, isPreview: false, seed: seed, options: options)
         window.contentView = saver
         window.center()
+        if args.object(forKey: "screen") != nil, NSScreen.screens.indices.contains(args.integer(forKey: "screen")) {
+            let s = NSScreen.screens[args.integer(forKey: "screen")].frame
+            window.setFrameOrigin(NSPoint(x: s.midX - window.frame.width / 2, y: s.midY - window.frame.height / 2))
+        }
         window.makeKeyAndOrderFront(nil)
         if args.bool(forKey: "allscreens") {
             for (i, screen) in NSScreen.screens.enumerated() where screen != window.screen {

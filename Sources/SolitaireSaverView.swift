@@ -6,17 +6,24 @@ import ScreenSaver
 final class SolitaireSaverView: ScreenSaverView {
     private static let instances = NSHashTable<SolitaireSaverView>.weakObjects()
     private static let log = Logger(subsystem: "se.jbe.solitairewin", category: "saver")
+    private static var created = 0
 
     private let mtkView: MTKView
     private var renderer: Renderer?
     private let engine: Engine
     private let director: Director
+    private let generation: Int
     private var lastTime: CFTimeInterval?
     private var lastLinkFrame: CFTimeInterval = 0
     /// Frames come from the Metal view's display link, one per screen, because recent macOS versions don't
     /// drive the host's animation timer on every display. The link stops for windows that aren't on screen,
     /// such as the System Settings preview, so the host timer draws whenever the link has gone quiet.
-    private var halted = true { didSet { mtkView.isPaused = halted } }
+    private var halted = true {
+        didSet {
+            mtkView.isPaused = halted
+            if halted { renderer?.releaseTargets() }
+        }
+    }
     private var paused = false
     private var optionsSheet: OptionsSheet?
 
@@ -33,6 +40,8 @@ final class SolitaireSaverView: ScreenSaverView {
         engine = Engine(rng: rng, backs: art.backs)
         director = Director(rng: rng, options: options, isPreview: isPreview)
         mtkView = MTKView(frame: NSRect(origin: .zero, size: frame.size), device: MTLCreateSystemDefaultDevice())
+        Self.created += 1
+        generation = Self.created
         super.init(frame: frame, isPreview: isPreview)
         animationTimeInterval = 1.0 / 60
         mtkView.autoresizingMask = [.width, .height]
@@ -57,18 +66,23 @@ final class SolitaireSaverView: ScreenSaverView {
         super.startAnimation()
         halted = false
         lastTime = nil
-        // legacyScreenSaver keeps old views alive; only the newest one per screen draws.
-        // Each display has its own view, so never halt one whose screen is unknown.
-        var halts = 0
-        if let screen = window?.screen {
-            for other in Self.instances.allObjects
-            where other !== self && other.isPreview == isPreview && other.window?.screen == screen {
-                other.halted = true
-                halts += 1
-            }
-        }
         Self.instances.add(self)
-        Self.log.notice("start: screen \(self.window?.screen?.localizedName ?? "unknown", privacy: .public), preview \(self.isPreview), halted \(halts) older view(s)")
+        Self.log.notice("start: view \(self.generation), screen \(self.window?.screen?.localizedName ?? "unknown", privacy: .public), display \(self.output ?? 0), preview \(self.isPreview)")
+    }
+
+    /// The display this view draws on; all previews share 0, since only one shows at a time.
+    private var output: UInt32? {
+        if isPreview { return 0 }
+        return (window?.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+
+    /// legacyScreenSaver keeps old views alive and restarts them, and an old window can report a stale screen,
+    /// so this is checked every frame: the newest running view on a display draws, the rest wait.
+    private var superseded: Bool {
+        guard let output else { return false }
+        return Self.instances.allObjects.contains {
+            $0 !== self && !$0.halted && $0.generation > generation && $0.output == output
+        }
     }
 
     override func stopAnimation() {
@@ -86,6 +100,10 @@ final class SolitaireSaverView: ScreenSaverView {
 
     private func renderFrame() {
         guard !halted, let renderer else { return }
+        if superseded {
+            renderer.releaseTargets()
+            return
+        }
         let now = CACurrentMediaTime()
         let dt = min(lastTime.map { now - $0 } ?? 1.0 / 60, 0.1)
         lastTime = now
