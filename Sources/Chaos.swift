@@ -90,9 +90,21 @@ final class Director {
 
     var chaos: Double {
         if let o = chaosOverride { return o }
-        let x = clamp01((clock - delay) / ramp)
-        let c = x * x * (3 - 2 * x) * options.maxChaos
+        let c = level(at: clock - delay) * options.maxChaos
         return isPreview ? min(c, 0.5) : c
+    }
+
+    /// 0…1 at `t` seconds after the faithful opening.
+    private func level(at t: Double) -> Double {
+        let rise = { (x: Double) in let y = clamp01(x); return y * y * (3 - 2 * y) }
+        guard t > 0 else { return 0 }
+        guard options.shape == .tide else { return rise(t / ramp) }
+        let hold = options.holdMinutes * 60, calm = options.calmMinutes * 60
+        let u = t.truncatingRemainder(dividingBy: 2 * ramp + hold + calm)
+        if u < ramp { return rise(u / ramp) }
+        if u < ramp + hold { return 1 }
+        if u < 2 * ramp + hold { return 1 - rise((u - ramp - hold) / ramp) }
+        return 0
     }
 
     private func clockFor(chaos c: Double) -> Double {
@@ -115,7 +127,7 @@ final class Director {
         clock += dt * clockSpeed
         var p = Params()
 
-        if rebootLeft == nil, clock >= nextReboot, chaosOverride == nil { rebootLeft = 1.2 }
+        if options.shape == .climb, rebootLeft == nil, clock >= nextReboot, chaosOverride == nil { rebootLeft = 1.2 }
         if let left = rebootLeft {
             p.physics.timeScale = 0
             p.look.tear = 0.5

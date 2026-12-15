@@ -10,7 +10,7 @@ extension EffectSpec {
             let extra = (s.rng.range(1...lerp(3, 40, s.intensity)) * s.rng.sign()).rounded()
             return { p, _ in p.look.strideExtra += extra }
         },
-        EffectSpec(name: "slices", family: .glitch, minChaos: 0.35, weight: 2, duration: 0.3...2, hard: true) { s in
+        EffectSpec(name: "slices", family: .glitch, minChaos: 0.35, weight: 0.5, duration: 0.3...2, hard: true) { s in
             let bands = Double(6 + s.rng.int(34))
             let shift = lerp(20, 300, s.intensity)
             var next = 0.0
@@ -55,7 +55,7 @@ extension EffectSpec {
         EffectSpec(name: "flip to back", family: .glitch, minChaos: 0.2, weight: 1.5, duration: 3...10) { s in
             { p, k in p.physics.showBack = s.intensity * k.env }
         },
-        EffectSpec(name: "tear", family: .glitch, minChaos: 0.2, weight: 2, duration: 0.5...4, hard: true) { s in
+        EffectSpec(name: "tear", family: .glitch, minChaos: 0.2, weight: 0.5, duration: 0.5...4, hard: true) { s in
             { p, _ in p.look.tear = max(p.look.tear, s.intensity) }
         },
         EffectSpec(name: "card cycle", family: .glitch, minChaos: 0.25, weight: 1.2, duration: 3...10, hard: true) { s in

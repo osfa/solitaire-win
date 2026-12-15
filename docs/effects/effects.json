@@ -294,7 +294,7 @@
     "hard" : true,
     "minChaos" : 0.34999999999999998,
     "name" : "slices",
-    "weight" : 2
+    "weight" : 0.5
   },
   {
     "durationMax" : 0.20000000000000001,
@@ -357,7 +357,7 @@
     "hard" : true,
     "minChaos" : 0.20000000000000001,
     "name" : "tear",
-    "weight" : 2
+    "weight" : 0.5
   },
   {
     "durationMax" : 10,

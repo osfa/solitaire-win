@@ -17,7 +17,7 @@ A screensaver for the Macintosh. It shows the screen that appears when a game of
 
 Needs macOS 13 or later, on Apple silicon or Intel.
 
-Further settings are under **Options…**, including a choice between the original cards and a deck drawn in code.
+Further settings are under **Options…**: whether it breaks and calms down in waves or stays broken until it reboots, and a choice between the original cards and a deck drawn in code.
 
 ## Build from source
 
@@ -49,11 +49,11 @@ Command-line arguments, for scripted checks: `-seed N -chaos X -force glitch,tim
 ## How it works
 
 - `Sources/Engine.swift` — the win screen: deck order, launches, gravity, bounce, trails. Speeds, bounce and launch directions are measured from a recording of the original.
-- `Sources/Chaos.swift` — chaos level over time, which effects start, reboots.
+- `Sources/Chaos.swift` — chaos level over time (tide or climb), which effects start, reboots.
 - `Sources/Effects/` — the effects, one file per kind. Each one changes a copy of `Params` every frame.
 - `Sources/Renderer.swift`, `Sources/Shaders.swift` — Metal: a canvas that is never cleared, card stamps, canvas glitches, screen effects.
 - `Sources/CardArt.swift` — a fallback deck drawn pixel by pixel at the original 71×96.
-- `docs/` — the download page, the effects catalogue, and `docs/demo/`, a WebGL2 port of the saver in plain JavaScript (`?warmup=SECONDS`, `?effect=name,name`, `?chaos=X`, `?fast` help testing). `scripts/effect-shots.sh` renders the catalogue's pictures.
+- `docs/` — the download page, the effects catalogue, and `docs/demo/`, a WebGL2 port of the saver in plain JavaScript (`?warmup=SECONDS`, `?effect=name,name`, `?chaos=X`, `?fast`, `?shape=climb` help testing). `scripts/effect-shots.sh` renders the catalogue's pictures.
 
 ## Credits
 

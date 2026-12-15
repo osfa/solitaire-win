@@ -310,7 +310,7 @@ const FX = [
     return p => { p.look.atlasOffset = [p.look.atlasOffset[0] + off[0], p.look.atlasOffset[1] + off[1]]; };
   }],
   ["bad stride", "glitch", 0.4, 2, [0.5, 4], true, ({ rng, intensity: i }) => { const e = Math.round(rng.range(1, lerp(3, 40, i)) * rng.sign()); return p => { p.look.strideExtra += e; }; }],
-  ["slices", "glitch", 0.35, 2, [0.3, 2], true, ({ rng, intensity: i }) => {
+  ["slices", "glitch", 0.35, 0.5, [0.3, 2], true, ({ rng, intensity: i }) => {
     const bands = 6 + rng.int(34), shift = lerp(20, 300, i);
     let next = 0;
     return (p, k) => { if (k.t < next) return; k.engine.canvasOps.push({ mode: 1, seed: k.rng.range(0, 1000), bands, amount: shift }); next = k.t + k.rng.range(0.3, 1); };
@@ -332,7 +332,7 @@ const FX = [
   ["card burst", "glitch", 0.3, 1.5, [0.1, 0.2], true, ({ intensity: i }) => { const n = Math.floor(lerp(5, 40, i)); return (p, k) => { if (k.first) k.engine.spawnBurst(n); }; }],
   ["wrong launch", "glitch", 0.25, 1.5, [8, 20], true, ({ intensity: i }) => { const w = lerp(0.3, 1, i); return p => { p.physics.wrongLaunch = w; }; }],
   ["flip to back", "glitch", 0.2, 1.5, [3, 10], false, ({ intensity: i }) => (p, k) => { p.physics.showBack = i * k.env; }],
-  ["tear", "glitch", 0.2, 2, [0.5, 4], true, ({ intensity: i }) => p => { p.look.tear = Math.max(p.look.tear, i); }],
+  ["tear", "glitch", 0.2, 0.5, [0.5, 4], true, ({ intensity: i }) => p => { p.look.tear = Math.max(p.look.tear, i); }],
   ["card cycle", "glitch", 0.25, 1.2, [3, 10], true, ({ intensity: i }) => { const r = lerp(0.05, 0.4, i); return p => { p.physics.cardCycle = r; }; }],
   ["upside down", "glitch", 0.5, 0.06, [3, 8], true, () => p => { p.look.flipY = !p.look.flipY; }],
   ["mirror", "glitch", 0.4, 0.06, [3, 8], true, () => p => { p.look.flipX = !p.look.flipX; }],
@@ -343,9 +343,12 @@ const FAMILIES = ["time", "colour", "path", "physics", "glitch"];
 // ---------------------------------------------------------------- director
 
 class Director {
-  constructor(rng, { rampMinutes = 8, maxChaos = 1 } = {}) {
+  constructor(rng, { rampMinutes = 8, maxChaos = 1, shape = "tide", holdMinutes = 2, calmMinutes = 3 } = {}) {
     this.rng = rng;
     this.ramp = rampMinutes * 60;
+    this.shape = shape;
+    this.hold = holdMinutes * 60;
+    this.calm = calmMinutes * 60;
     this.delay = Math.min(this.ramp * 0.25, 45);
     this.maxChaos = maxChaos;
     this.clock = 0;
@@ -360,8 +363,18 @@ class Director {
 
   get chaos() {
     if (this.chaosOverride !== null) return this.chaosOverride;
-    const x = clamp01((this.clock - this.delay) / this.ramp);
-    return x * x * (3 - 2 * x) * this.maxChaos;
+    return this.level(this.clock - this.delay) * this.maxChaos;
+  }
+
+  level(t) {
+    const rise = x => { const y = clamp01(x); return y * y * (3 - 2 * y); };
+    if (t <= 0) return 0;
+    if (this.shape !== "tide") return rise(t / this.ramp);
+    const u = t % (2 * this.ramp + this.hold + this.calm);
+    if (u < this.ramp) return rise(u / this.ramp);
+    if (u < this.ramp + this.hold) return 1;
+    if (u < 2 * this.ramp + this.hold) return 1 - rise((u - this.ramp - this.hold) / this.ramp);
+    return 0;
   }
 
   clockFor(c) {
@@ -376,7 +389,7 @@ class Director {
     this.clock += dt * this.clockSpeed;
     const p = defaultParams();
 
-    if (this.rebootLeft === null && this.clock >= this.nextReboot && this.chaosOverride === null) this.rebootLeft = 1.2;
+    if (this.shape === "climb" && this.rebootLeft === null && this.clock >= this.nextReboot && this.chaosOverride === null) this.rebootLeft = 1.2;
     if (this.rebootLeft !== null) {
       p.physics.timeScale = 0;
       p.look.tear = 0.5;
@@ -764,7 +777,7 @@ export async function start(canvas, { status, atlasUrl = "cards.png", onError } 
   const seed = Number(params.get("seed")) || Math.floor(Math.random() * 2 ** 31);
   const rng = makeRng(seed);
   const engine = new Engine(rng);
-  const director = new Director(rng, { rampMinutes: Number(params.get("ramp")) || 8 });
+  const director = new Director(rng, { rampMinutes: Number(params.get("ramp")) || 8, shape: params.get("shape") === "climb" ? "climb" : "tide" });
   if (params.has("fast")) director.clockSpeed = 10;
   if (params.has("chaos")) director.chaosOverride = clamp01(Number(params.get("chaos")));
   let paused = false, last = null, showNames = false;
